@@ -105,7 +105,7 @@ if [ -n "${TRACE_URL}" ]; then
 fi
 
 COMMENT_ID=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" --paginate \
-  --jq --arg marker "${MARKER}" '.[] | select(.body | contains($marker)) | .id' \
+  --jq ".[] | select(.body | contains(\"${MARKER}\")) | .id" \
   | head -n 1)
 
 if [ -n "${COMMENT_ID}" ]; then
