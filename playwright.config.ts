@@ -30,6 +30,10 @@ export default defineConfig({
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: 'on-first-retry',
+    video: process.env.PROOF === '1' ? 'on' : 'off',
+    launchOptions: process.env.PROOF === '1'
+      ? { slowMo: 50 }
+      : undefined,
   },
 
   /* Configure projects for major browsers */
