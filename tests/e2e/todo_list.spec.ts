@@ -1,6 +1,6 @@
 import { expect, test } from "../../fixtures/e2e/todomvc.fixture";
 
-test("adds five jobs to the todo list", async ({ todoListPage }) => {
+test("completes the fourth job and shows it in the completed tab", async ({ todoListPage }) => {
   const todos = [
     "Job 1",
     "Job 2",
@@ -11,9 +11,14 @@ test("adds five jobs to the todo list", async ({ todoListPage }) => {
 
   await todoListPage.open();
   await todoListPage.addTodos(todos);
+  await todoListPage.completeTodo("Job 4");
+  await todoListPage.showCompletedTodos();
 
-  await expect(todoListPage.todoItems).toHaveCount(todos.length);
-  for (const todo of todos) {
-    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();
-  }
+  await expect(todoListPage.todoItems).toHaveCount(1);
+  await expect(todoListPage.todoItems.getByText("Job 4", { exact: true })).toBeVisible();
+
+  await todoListPage.showActiveTodos();
+
+  await expect(todoListPage.todoItems).toHaveCount(4);
+  await expect(todoListPage.todoItems.getByText("Job 4", { exact: true })).toHaveCount(0);
 });
