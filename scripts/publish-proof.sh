@@ -72,7 +72,7 @@ TRACE_URL=""
 VIDEO_URL=""
 
 while IFS= read -r -d '' file; do
-  relative="${file#./}"
+  relative="${file#${BRANCH_PREFIX}/}"
   if [[ "${relative}" == *"trace.zip" ]]; then
     encoded=$(node -e "process.stdout.write(encodeURIComponent(process.argv[1]))" "${BASE_URL}/${relative}")
     TRACE_URL="https://trace.playwright.dev/?trace=${encoded}"
@@ -80,7 +80,7 @@ while IFS= read -r -d '' file; do
 done < <(find "${BRANCH_PREFIX}" -type f -print0)
 
 while IFS= read -r -d '' file; do
-  relative="${file#./}"
+  relative="${file#${BRANCH_PREFIX}/}"
   if [[ "${relative}" == *.webm || "${relative}" == *.mp4 ]]; then
     VIDEO_URL="${BASE_URL}/${relative}"
     break
