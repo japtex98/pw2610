@@ -1,0 +1,245 @@
+{
+  "config": {
+    "argv": [
+      "/opt/hostedtoolcache/node/26.13.1/x64/bin/node",
+      "/home/runner/work/pw2610/pw2610/node_modules/.bin/playwright",
+      "test",
+      "tests/e2e/todo_list.spec.ts",
+      "--project=chromium",
+      "--retries=0",
+      "--output=proof-results/artifacts",
+      "--reporter=list,json"
+    ],
+    "configFile": "/home/runner/work/pw2610/pw2610/playwright.config.ts",
+    "rootDir": "/home/runner/work/pw2610/pw2610/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": true,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/japtex98/pw2610/commit/e28121092828729935c5b2b39d75063a0435df1d",
+        "commitHash": "e28121092828729935c5b2b39d75063a0435df1d",
+        "prHref": "https://github.com/japtex98/pw2610/pull/7",
+        "prTitle": "test: cover completed TodoMVC job (#6)",
+        "prBaseHash": "259be0deb0e9c06207a92ff1a902c1509bdb1baf",
+        "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47502329603"
+      },
+      "gitCommit": {
+        "shortHash": "b0a3781",
+        "hash": "b0a37817e8bf1139e0c717b0297ccff1a3eb4ef8",
+        "subject": "test: cover completed TodoMVC job (#6)",
+        "body": "test: cover completed TodoMVC job (#6)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+        "author": {
+          "name": "shox",
+          "email": "giaphn@mageplaza.com",
+          "time": 1796461442000
+        },
+        "committer": {
+          "name": "shox",
+          "email": "giaphn@mageplaza.com",
+          "time": 1796461442000
+        },
+        "branch": "HEAD"
+      },
+      "gitDiff": "diff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nindex bd4e488..41d33fd 100644\n--- a/pages/todo_list.page.ts\n+++ b/pages/todo_list.page.ts\n@@ -2,10 +2,14 @@ import { Locator, Page } from \"@playwright/test\";\n \n export class TodoListPage {\n   private readonly newTodoInput: Locator;\n+  private readonly completedFilter: Locator;\n+  private readonly activeFilter: Locator;\n   readonly todoItems: Locator;\n \n   constructor(private readonly page: Page) {\n     this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.completedFilter = page.getByRole(\"link\", { name: \"Completed\" });\n+    this.activeFilter = page.getByRole(\"link\", { name: \"Active\" });\n     this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n   }\n \n@@ -19,4 +23,19 @@ export class TodoListPage {\n       await this.newTodoInput.press(\"Enter\");\n     }\n   }\n+\n+  async completeTodo(todo: string): Promise<void> {\n+    await this.todoItems\n+      .filter({ hasText: todo })\n+      .getByRole(\"checkbox\")\n+      .check();\n+  }\n+\n+  async showCompletedTodos(): Promise<void> {\n+    await this.completedFilter.click();\n+  }\n+\n+  async showActiveTodos(): Promise<void> {\n+    await this.activeFilter.click();\n+  }\n }\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nindex 15c3d5c..ae990ae 100644\n--- a/tests/e2e/todo_list.spec.ts\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -1,6 +1,6 @@\n import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n \n-test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+test(\"completes the fourth job and shows it in the completed tab\", async ({ todoListPage }) => {\n   const todos = [\n     \"Job 1\",\n     \"Job 2\",\n@@ -11,9 +11,14 @@ test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n \n   await todoListPage.open();\n   await todoListPage.addTodos(todos);\n+  await todoListPage.completeTodo(\"Job 4\");\n+  await todoListPage.showCompletedTodos();\n \n-  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n-  for (const todo of todos) {\n-    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n-  }\n+  await expect(todoListPage.todoItems).toHaveCount(1);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toBeVisible();\n+\n+  await todoListPage.showActiveTodos();\n+\n+  await expect(todoListPage.todoItems).toHaveCount(4);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toHaveCount(0);\n });",
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/pw2610/pw2610/proof-results/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/japtex98/pw2610/commit/e28121092828729935c5b2b39d75063a0435df1d",
+            "commitHash": "e28121092828729935c5b2b39d75063a0435df1d",
+            "prHref": "https://github.com/japtex98/pw2610/pull/7",
+            "prTitle": "test: cover completed TodoMVC job (#6)",
+            "prBaseHash": "259be0deb0e9c06207a92ff1a902c1509bdb1baf",
+            "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47502329603"
+          },
+          "gitCommit": {
+            "shortHash": "b0a3781",
+            "hash": "b0a37817e8bf1139e0c717b0297ccff1a3eb4ef8",
+            "subject": "test: cover completed TodoMVC job (#6)",
+            "body": "test: cover completed TodoMVC job (#6)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+            "author": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796461442000
+            },
+            "committer": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796461442000
+            },
+            "branch": "HEAD"
+          },
+          "gitDiff": "diff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nindex bd4e488..41d33fd 100644\n--- a/pages/todo_list.page.ts\n+++ b/pages/todo_list.page.ts\n@@ -2,10 +2,14 @@ import { Locator, Page } from \"@playwright/test\";\n \n export class TodoListPage {\n   private readonly newTodoInput: Locator;\n+  private readonly completedFilter: Locator;\n+  private readonly activeFilter: Locator;\n   readonly todoItems: Locator;\n \n   constructor(private readonly page: Page) {\n     this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.completedFilter = page.getByRole(\"link\", { name: \"Completed\" });\n+    this.activeFilter = page.getByRole(\"link\", { name: \"Active\" });\n     this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n   }\n \n@@ -19,4 +23,19 @@ export class TodoListPage {\n       await this.newTodoInput.press(\"Enter\");\n     }\n   }\n+\n+  async completeTodo(todo: string): Promise<void> {\n+    await this.todoItems\n+      .filter({ hasText: todo })\n+      .getByRole(\"checkbox\")\n+      .check();\n+  }\n+\n+  async showCompletedTodos(): Promise<void> {\n+    await this.completedFilter.click();\n+  }\n+\n+  async showActiveTodos(): Promise<void> {\n+    await this.activeFilter.click();\n+  }\n }\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nindex 15c3d5c..ae990ae 100644\n--- a/tests/e2e/todo_list.spec.ts\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -1,6 +1,6 @@\n import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n \n-test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+test(\"completes the fourth job and shows it in the completed tab\", async ({ todoListPage }) => {\n   const todos = [\n     \"Job 1\",\n     \"Job 2\",\n@@ -11,9 +11,14 @@ test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n \n   await todoListPage.open();\n   await todoListPage.addTodos(todos);\n+  await todoListPage.completeTodo(\"Job 4\");\n+  await todoListPage.showCompletedTodos();\n \n-  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n-  for (const todo of todos) {\n-    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n-  }\n+  await expect(todoListPage.todoItems).toHaveCount(1);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toBeVisible();\n+\n+  await todoListPage.showActiveTodos();\n+\n+  await expect(todoListPage.todoItems).toHaveCount(4);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toHaveCount(0);\n });",
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/runner/work/pw2610/pw2610/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/pw2610/pw2610/proof-results/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/japtex98/pw2610/commit/e28121092828729935c5b2b39d75063a0435df1d",
+            "commitHash": "e28121092828729935c5b2b39d75063a0435df1d",
+            "prHref": "https://github.com/japtex98/pw2610/pull/7",
+            "prTitle": "test: cover completed TodoMVC job (#6)",
+            "prBaseHash": "259be0deb0e9c06207a92ff1a902c1509bdb1baf",
+            "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47502329603"
+          },
+          "gitCommit": {
+            "shortHash": "b0a3781",
+            "hash": "b0a37817e8bf1139e0c717b0297ccff1a3eb4ef8",
+            "subject": "test: cover completed TodoMVC job (#6)",
+            "body": "test: cover completed TodoMVC job (#6)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+            "author": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796461442000
+            },
+            "committer": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796461442000
+            },
+            "branch": "HEAD"
+          },
+          "gitDiff": "diff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nindex bd4e488..41d33fd 100644\n--- a/pages/todo_list.page.ts\n+++ b/pages/todo_list.page.ts\n@@ -2,10 +2,14 @@ import { Locator, Page } from \"@playwright/test\";\n \n export class TodoListPage {\n   private readonly newTodoInput: Locator;\n+  private readonly completedFilter: Locator;\n+  private readonly activeFilter: Locator;\n   readonly todoItems: Locator;\n \n   constructor(private readonly page: Page) {\n     this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.completedFilter = page.getByRole(\"link\", { name: \"Completed\" });\n+    this.activeFilter = page.getByRole(\"link\", { name: \"Active\" });\n     this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n   }\n \n@@ -19,4 +23,19 @@ export class TodoListPage {\n       await this.newTodoInput.press(\"Enter\");\n     }\n   }\n+\n+  async completeTodo(todo: string): Promise<void> {\n+    await this.todoItems\n+      .filter({ hasText: todo })\n+      .getByRole(\"checkbox\")\n+      .check();\n+  }\n+\n+  async showCompletedTodos(): Promise<void> {\n+    await this.completedFilter.click();\n+  }\n+\n+  async showActiveTodos(): Promise<void> {\n+    await this.activeFilter.click();\n+  }\n }\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nindex 15c3d5c..ae990ae 100644\n--- a/tests/e2e/todo_list.spec.ts\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -1,6 +1,6 @@\n import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n \n-test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+test(\"completes the fourth job and shows it in the completed tab\", async ({ todoListPage }) => {\n   const todos = [\n     \"Job 1\",\n     \"Job 2\",\n@@ -11,9 +11,14 @@ test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n \n   await todoListPage.open();\n   await todoListPage.addTodos(todos);\n+  await todoListPage.completeTodo(\"Job 4\");\n+  await todoListPage.showCompletedTodos();\n \n-  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n-  for (const todo of todos) {\n-    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n-  }\n+  await expect(todoListPage.todoItems).toHaveCount(1);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toBeVisible();\n+\n+  await todoListPage.showActiveTodos();\n+\n+  await expect(todoListPage.todoItems).toHaveCount(4);\n+  await expect(todoListPage.todoItems.getByText(\"Job 4\", { exact: true })).toHaveCount(0);\n });",
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "/home/runner/work/pw2610/pw2610/tests",
+        "snapshotDir": "/home/runner/work/pw2610/pw2610/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "trace": "on-first-retry",
+          "video": "on",
+          "launchOptions": {
+            "slowMo": 50
+          },
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "e2e/todo_list.spec.ts",
+      "file": "e2e/todo_list.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "completes the fourth job and shows it in the completed tab",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1405,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T09:05:18.170Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "video",
+                      "contentType": "video/webm",
+                      "path": "/home/runner/work/pw2610/pw2610/proof-results/artifacts/e2e-todo_list-completes-th-986b2-ows-it-in-the-completed-tab-chromium/video.webm"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ed6ead5a71a69f2f1fdb-382cc935e4bacb4e921a",
+          "file": "e2e/todo_list.spec.ts",
+          "line": 3,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T09:05:17.730Z",
+    "duration": 2685.6540000000005,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
