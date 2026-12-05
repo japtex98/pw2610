@@ -1,0 +1,245 @@
+{
+  "config": {
+    "argv": [
+      "/opt/hostedtoolcache/node/26.13.1/x64/bin/node",
+      "/home/runner/work/pw2610/pw2610/node_modules/.bin/playwright",
+      "test",
+      "tests/e2e/todo_list.spec.ts",
+      "--project=chromium",
+      "--retries=0",
+      "--output=proof-results/artifacts",
+      "--reporter=list,json"
+    ],
+    "configFile": "/home/runner/work/pw2610/pw2610/playwright.config.ts",
+    "rootDir": "/home/runner/work/pw2610/pw2610/tests",
+    "failOnFlakyTests": false,
+    "forbidOnly": true,
+    "fullyParallel": true,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "ci": {
+        "commitHref": "https://github.com/japtex98/pw2610/commit/975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+        "commitHash": "975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+        "prHref": "https://github.com/japtex98/pw2610/pull/4",
+        "prTitle": "test: add TodoMVC todo creation spec (#3)",
+        "prBaseHash": "f8fb39bbaee4cc58fb9ce850e56861ce31407aa3",
+        "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47500149173"
+      },
+      "gitCommit": {
+        "shortHash": "a47cbf3",
+        "hash": "a47cbf38665d5a16d509041435c6815b5110882a",
+        "subject": "fix: correct proof comment lookup (#3)",
+        "body": "fix: correct proof comment lookup (#3)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+        "author": {
+          "name": "shox",
+          "email": "giaphn@mageplaza.com",
+          "time": 1796459904000
+        },
+        "committer": {
+          "name": "shox",
+          "email": "giaphn@mageplaza.com",
+          "time": 1796459904000
+        },
+        "branch": "HEAD"
+      },
+      "gitDiff": "diff --git a/fixtures/e2e/todomvc.fixture.ts b/fixtures/e2e/todomvc.fixture.ts\nnew file mode 100644\nindex 0000000..dc54d66\n--- /dev/null\n+++ b/fixtures/e2e/todomvc.fixture.ts\n@@ -0,0 +1,12 @@\n+import { test as base } from \"@playwright/test\";\n+import { TodoListPage } from \"../../pages/todo_list.page\";\n+\n+export const test = base.extend<{\n+  todoListPage: TodoListPage;\n+}>({\n+  todoListPage: async ({ page }, use) => {\n+    await use(new TodoListPage(page));\n+  },\n+});\n+\n+export { expect } from \"@playwright/test\";\ndiff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nnew file mode 100644\nindex 0000000..bd4e488\n--- /dev/null\n+++ b/pages/todo_list.page.ts\n@@ -0,0 +1,22 @@\n+import { Locator, Page } from \"@playwright/test\";\n+\n+export class TodoListPage {\n+  private readonly newTodoInput: Locator;\n+  readonly todoItems: Locator;\n+\n+  constructor(private readonly page: Page) {\n+    this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n+  }\n+\n+  async open(): Promise<void> {\n+    await this.page.goto(\"https://todomvc.com/examples/react/dist/\");\n+  }\n+\n+  async addTodos(todos: string[]): Promise<void> {\n+    for (const todo of todos) {\n+      await this.newTodoInput.fill(todo);\n+      await this.newTodoInput.press(\"Enter\");\n+    }\n+  }\n+}\ndiff --git a/playwright.config.ts b/playwright.config.ts\nindex 2bf3143..dfb434f 100644\n--- a/playwright.config.ts\n+++ b/playwright.config.ts\n@@ -30,6 +30,10 @@ export default defineConfig({\n \n     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */\n     trace: 'on-first-retry',\n+    video: process.env.PROOF === '1' ? 'on' : 'off',\n+    launchOptions: process.env.PROOF === '1'\n+      ? { slowMo: 50 }\n+      : undefined,\n   },\n \n   /* Configure projects for major browsers */\ndiff --git a/scripts/publish-proof.sh b/scripts/publish-proof.sh\nnew file mode 100755\nindex 0000000..e92f8f5\n--- /dev/null\n+++ b/scripts/publish-proof.sh\n@@ -0,0 +1,115 @@\n+#!/usr/bin/env bash\n+\n+set -euo pipefail\n+\n+RESULTS_FILE=\"${1:?Usage: publish-proof.sh <playwright-results.json>}\"\n+REPO=\"${REPO:?REPO is required}\"\n+PR_NUMBER=\"${PR_NUMBER:?PR_NUMBER is required}\"\n+HEAD_SHA=\"${HEAD_SHA:?HEAD_SHA is required}\"\n+RUN_URL=\"${RUN_URL:?RUN_URL is required}\"\n+GH_TOKEN=\"${GH_TOKEN:?GH_TOKEN is required}\"\n+\n+SUMMARY=$(node - \"$RESULTS_FILE\" <<'NODE'\n+const fs = require('fs');\n+const file = process.argv[2];\n+if (!fs.existsSync(file)) {\n+  process.stdout.write('0/0 passed');\n+  process.exit(0);\n+}\n+const results = JSON.parse(fs.readFileSync(file, 'utf8'));\n+let passed = 0;\n+let failed = 0;\n+const visit = (suite) => {\n+  if (suite.specs) {\n+    for (const spec of suite.specs) {\n+      for (const test of spec.tests || []) {\n+        const outcome = test.results?.at(-1)?.status;\n+        if (outcome === 'passed') passed += 1;\n+        if (outcome === 'failed' || outcome === 'timedOut' || outcome === 'interrupted') failed += 1;\n+      }\n+    }\n+  }\n+  for (const child of suite.suites || []) visit(child);\n+};\n+for (const suite of results.suites || []) visit(suite);\n+process.stdout.write(`${passed}/${passed + failed} passed`);\n+NODE\n+)\n+\n+PROOF_DIR_ABSOLUTE=\"$(pwd)/proof-results/artifacts\"\n+TEMP_PROOF_DIR=$(mktemp -d)\n+if [ -d \"${PROOF_DIR_ABSOLUTE}\" ]; then\n+  cp -R \"${PROOF_DIR_ABSOLUTE}/.\" \"${TEMP_PROOF_DIR}/\"\n+fi\n+cp \"${RESULTS_FILE}\" \"${TEMP_PROOF_DIR}/results.json\"\n+BRANCH_PREFIX=\"${HEAD_SHA}\"\n+\n+git fetch origin pr-proof:pr-proof 2>/dev/null || true\n+if git show-ref --verify --quiet refs/heads/pr-proof; then\n+  git switch pr-proof\n+  git pull --ff-only origin pr-proof 2>/dev/null || true\n+else\n+  git switch --orphan pr-proof\n+  git rm -rf . 2>/dev/null || true\n+fi\n+\n+mkdir -p \"${BRANCH_PREFIX}\"\n+rm -rf \"${BRANCH_PREFIX:?}\"\n+mkdir -p \"${BRANCH_PREFIX}\"\n+\n+if [ -d \"${TEMP_PROOF_DIR}\" ]; then\n+  cp -R \"${TEMP_PROOF_DIR}/.\" \"${BRANCH_PREFIX}/\"\n+fi\n+rm -rf \"${TEMP_PROOF_DIR}\"\n+\n+git add \"${BRANCH_PREFIX}\"\n+git -c user.name=\"github-actions[bot]\" -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n+  commit -m \"proof ${HEAD_SHA} for PR ${PR_NUMBER}\" >/dev/null\n+git push --force origin pr-proof\n+\n+BASE_URL=\"https://github.com/${REPO}/raw/pr-proof/${BRANCH_PREFIX}\"\n+TRACE_URL=\"\"\n+VIDEO_URL=\"\"\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *\"trace.zip\" ]]; then\n+    encoded=$(node -e \"process.stdout.write(encodeURIComponent(process.argv[1]))\" \"${BASE_URL}/${relative}\")\n+    TRACE_URL=\"https://trace.playwright.dev/?trace=${encoded}\"\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *.webm || \"${relative}\" == *.mp4 ]]; then\n+    VIDEO_URL=\"${BASE_URL}/${relative}\"\n+    break\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+MARKER=\"<!-- agent-proof:${PR_NUMBER} -->\"\n+BODY=\"${MARKER}\n+## 🎥 Verification proof\n+\n+- Result: ${SUMMARY}\n+- [Workflow run](${RUN_URL})\n+\"\n+\n+if [ -n \"${VIDEO_URL}\" ]; then\n+  BODY=\"${BODY}- [MP4/video proof](${VIDEO_URL})\n+\"\n+fi\n+if [ -n \"${TRACE_URL}\" ]; then\n+  BODY=\"${BODY}- [Playwright trace](${TRACE_URL})\n+\"\n+fi\n+\n+COMMENT_ID=$(gh api \"repos/${REPO}/issues/${PR_NUMBER}/comments\" --paginate \\\n+  --jq \".[] | select(.body | contains(\\\"${MARKER}\\\")) | .id\" \\\n+  | head -n 1)\n+\n+if [ -n \"${COMMENT_ID}\" ]; then\n+  gh api --method PATCH \"repos/${REPO}/issues/comments/${COMMENT_ID}\" -f body=\"${BODY}\" >/dev/null\n+else\n+  gh pr comment \"${PR_NUMBER}\" --body \"${BODY}\" >/dev/null\n+fi\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nnew file mode 100644\nindex 0000000..15c3d5c\n--- /dev/null\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -0,0 +1,19 @@\n+import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n+\n+test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+  const todos = [\n+    \"Job 1\",\n+    \"Job 2\",\n+    \"Job 3\",\n+    \"Job 4\",\n+    \"Job 5\",\n+  ];\n+\n+  await todoListPage.open();\n+  await todoListPage.addTodos(todos);\n+\n+  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n+  for (const todo of todos) {\n+    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n+  }\n+});",
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/runner/work/pw2610/pw2610/proof-results/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/japtex98/pw2610/commit/975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+            "commitHash": "975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+            "prHref": "https://github.com/japtex98/pw2610/pull/4",
+            "prTitle": "test: add TodoMVC todo creation spec (#3)",
+            "prBaseHash": "f8fb39bbaee4cc58fb9ce850e56861ce31407aa3",
+            "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47500149173"
+          },
+          "gitCommit": {
+            "shortHash": "a47cbf3",
+            "hash": "a47cbf38665d5a16d509041435c6815b5110882a",
+            "subject": "fix: correct proof comment lookup (#3)",
+            "body": "fix: correct proof comment lookup (#3)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+            "author": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796459904000
+            },
+            "committer": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796459904000
+            },
+            "branch": "HEAD"
+          },
+          "gitDiff": "diff --git a/fixtures/e2e/todomvc.fixture.ts b/fixtures/e2e/todomvc.fixture.ts\nnew file mode 100644\nindex 0000000..dc54d66\n--- /dev/null\n+++ b/fixtures/e2e/todomvc.fixture.ts\n@@ -0,0 +1,12 @@\n+import { test as base } from \"@playwright/test\";\n+import { TodoListPage } from \"../../pages/todo_list.page\";\n+\n+export const test = base.extend<{\n+  todoListPage: TodoListPage;\n+}>({\n+  todoListPage: async ({ page }, use) => {\n+    await use(new TodoListPage(page));\n+  },\n+});\n+\n+export { expect } from \"@playwright/test\";\ndiff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nnew file mode 100644\nindex 0000000..bd4e488\n--- /dev/null\n+++ b/pages/todo_list.page.ts\n@@ -0,0 +1,22 @@\n+import { Locator, Page } from \"@playwright/test\";\n+\n+export class TodoListPage {\n+  private readonly newTodoInput: Locator;\n+  readonly todoItems: Locator;\n+\n+  constructor(private readonly page: Page) {\n+    this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n+  }\n+\n+  async open(): Promise<void> {\n+    await this.page.goto(\"https://todomvc.com/examples/react/dist/\");\n+  }\n+\n+  async addTodos(todos: string[]): Promise<void> {\n+    for (const todo of todos) {\n+      await this.newTodoInput.fill(todo);\n+      await this.newTodoInput.press(\"Enter\");\n+    }\n+  }\n+}\ndiff --git a/playwright.config.ts b/playwright.config.ts\nindex 2bf3143..dfb434f 100644\n--- a/playwright.config.ts\n+++ b/playwright.config.ts\n@@ -30,6 +30,10 @@ export default defineConfig({\n \n     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */\n     trace: 'on-first-retry',\n+    video: process.env.PROOF === '1' ? 'on' : 'off',\n+    launchOptions: process.env.PROOF === '1'\n+      ? { slowMo: 50 }\n+      : undefined,\n   },\n \n   /* Configure projects for major browsers */\ndiff --git a/scripts/publish-proof.sh b/scripts/publish-proof.sh\nnew file mode 100755\nindex 0000000..e92f8f5\n--- /dev/null\n+++ b/scripts/publish-proof.sh\n@@ -0,0 +1,115 @@\n+#!/usr/bin/env bash\n+\n+set -euo pipefail\n+\n+RESULTS_FILE=\"${1:?Usage: publish-proof.sh <playwright-results.json>}\"\n+REPO=\"${REPO:?REPO is required}\"\n+PR_NUMBER=\"${PR_NUMBER:?PR_NUMBER is required}\"\n+HEAD_SHA=\"${HEAD_SHA:?HEAD_SHA is required}\"\n+RUN_URL=\"${RUN_URL:?RUN_URL is required}\"\n+GH_TOKEN=\"${GH_TOKEN:?GH_TOKEN is required}\"\n+\n+SUMMARY=$(node - \"$RESULTS_FILE\" <<'NODE'\n+const fs = require('fs');\n+const file = process.argv[2];\n+if (!fs.existsSync(file)) {\n+  process.stdout.write('0/0 passed');\n+  process.exit(0);\n+}\n+const results = JSON.parse(fs.readFileSync(file, 'utf8'));\n+let passed = 0;\n+let failed = 0;\n+const visit = (suite) => {\n+  if (suite.specs) {\n+    for (const spec of suite.specs) {\n+      for (const test of spec.tests || []) {\n+        const outcome = test.results?.at(-1)?.status;\n+        if (outcome === 'passed') passed += 1;\n+        if (outcome === 'failed' || outcome === 'timedOut' || outcome === 'interrupted') failed += 1;\n+      }\n+    }\n+  }\n+  for (const child of suite.suites || []) visit(child);\n+};\n+for (const suite of results.suites || []) visit(suite);\n+process.stdout.write(`${passed}/${passed + failed} passed`);\n+NODE\n+)\n+\n+PROOF_DIR_ABSOLUTE=\"$(pwd)/proof-results/artifacts\"\n+TEMP_PROOF_DIR=$(mktemp -d)\n+if [ -d \"${PROOF_DIR_ABSOLUTE}\" ]; then\n+  cp -R \"${PROOF_DIR_ABSOLUTE}/.\" \"${TEMP_PROOF_DIR}/\"\n+fi\n+cp \"${RESULTS_FILE}\" \"${TEMP_PROOF_DIR}/results.json\"\n+BRANCH_PREFIX=\"${HEAD_SHA}\"\n+\n+git fetch origin pr-proof:pr-proof 2>/dev/null || true\n+if git show-ref --verify --quiet refs/heads/pr-proof; then\n+  git switch pr-proof\n+  git pull --ff-only origin pr-proof 2>/dev/null || true\n+else\n+  git switch --orphan pr-proof\n+  git rm -rf . 2>/dev/null || true\n+fi\n+\n+mkdir -p \"${BRANCH_PREFIX}\"\n+rm -rf \"${BRANCH_PREFIX:?}\"\n+mkdir -p \"${BRANCH_PREFIX}\"\n+\n+if [ -d \"${TEMP_PROOF_DIR}\" ]; then\n+  cp -R \"${TEMP_PROOF_DIR}/.\" \"${BRANCH_PREFIX}/\"\n+fi\n+rm -rf \"${TEMP_PROOF_DIR}\"\n+\n+git add \"${BRANCH_PREFIX}\"\n+git -c user.name=\"github-actions[bot]\" -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n+  commit -m \"proof ${HEAD_SHA} for PR ${PR_NUMBER}\" >/dev/null\n+git push --force origin pr-proof\n+\n+BASE_URL=\"https://github.com/${REPO}/raw/pr-proof/${BRANCH_PREFIX}\"\n+TRACE_URL=\"\"\n+VIDEO_URL=\"\"\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *\"trace.zip\" ]]; then\n+    encoded=$(node -e \"process.stdout.write(encodeURIComponent(process.argv[1]))\" \"${BASE_URL}/${relative}\")\n+    TRACE_URL=\"https://trace.playwright.dev/?trace=${encoded}\"\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *.webm || \"${relative}\" == *.mp4 ]]; then\n+    VIDEO_URL=\"${BASE_URL}/${relative}\"\n+    break\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+MARKER=\"<!-- agent-proof:${PR_NUMBER} -->\"\n+BODY=\"${MARKER}\n+## 🎥 Verification proof\n+\n+- Result: ${SUMMARY}\n+- [Workflow run](${RUN_URL})\n+\"\n+\n+if [ -n \"${VIDEO_URL}\" ]; then\n+  BODY=\"${BODY}- [MP4/video proof](${VIDEO_URL})\n+\"\n+fi\n+if [ -n \"${TRACE_URL}\" ]; then\n+  BODY=\"${BODY}- [Playwright trace](${TRACE_URL})\n+\"\n+fi\n+\n+COMMENT_ID=$(gh api \"repos/${REPO}/issues/${PR_NUMBER}/comments\" --paginate \\\n+  --jq \".[] | select(.body | contains(\\\"${MARKER}\\\")) | .id\" \\\n+  | head -n 1)\n+\n+if [ -n \"${COMMENT_ID}\" ]; then\n+  gh api --method PATCH \"repos/${REPO}/issues/comments/${COMMENT_ID}\" -f body=\"${BODY}\" >/dev/null\n+else\n+  gh pr comment \"${PR_NUMBER}\" --body \"${BODY}\" >/dev/null\n+fi\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nnew file mode 100644\nindex 0000000..15c3d5c\n--- /dev/null\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -0,0 +1,19 @@\n+import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n+\n+test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+  const todos = [\n+    \"Job 1\",\n+    \"Job 2\",\n+    \"Job 3\",\n+    \"Job 4\",\n+    \"Job 5\",\n+  ];\n+\n+  await todoListPage.open();\n+  await todoListPage.addTodos(todos);\n+\n+  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n+  for (const todo of todos) {\n+    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n+  }\n+});",
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "/home/runner/work/pw2610/pw2610/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/home/runner/work/pw2610/pw2610/proof-results/artifacts",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "ci": {
+            "commitHref": "https://github.com/japtex98/pw2610/commit/975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+            "commitHash": "975847ffd8e0ee51c12d5fd5b84983b82249e15a",
+            "prHref": "https://github.com/japtex98/pw2610/pull/4",
+            "prTitle": "test: add TodoMVC todo creation spec (#3)",
+            "prBaseHash": "f8fb39bbaee4cc58fb9ce850e56861ce31407aa3",
+            "buildHref": "https://github.com/japtex98/pw2610/actions/runs/47500149173"
+          },
+          "gitCommit": {
+            "shortHash": "a47cbf3",
+            "hash": "a47cbf38665d5a16d509041435c6815b5110882a",
+            "subject": "fix: correct proof comment lookup (#3)",
+            "body": "fix: correct proof comment lookup (#3)\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>\n",
+            "author": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796459904000
+            },
+            "committer": {
+              "name": "shox",
+              "email": "giaphn@mageplaza.com",
+              "time": 1796459904000
+            },
+            "branch": "HEAD"
+          },
+          "gitDiff": "diff --git a/fixtures/e2e/todomvc.fixture.ts b/fixtures/e2e/todomvc.fixture.ts\nnew file mode 100644\nindex 0000000..dc54d66\n--- /dev/null\n+++ b/fixtures/e2e/todomvc.fixture.ts\n@@ -0,0 +1,12 @@\n+import { test as base } from \"@playwright/test\";\n+import { TodoListPage } from \"../../pages/todo_list.page\";\n+\n+export const test = base.extend<{\n+  todoListPage: TodoListPage;\n+}>({\n+  todoListPage: async ({ page }, use) => {\n+    await use(new TodoListPage(page));\n+  },\n+});\n+\n+export { expect } from \"@playwright/test\";\ndiff --git a/pages/todo_list.page.ts b/pages/todo_list.page.ts\nnew file mode 100644\nindex 0000000..bd4e488\n--- /dev/null\n+++ b/pages/todo_list.page.ts\n@@ -0,0 +1,22 @@\n+import { Locator, Page } from \"@playwright/test\";\n+\n+export class TodoListPage {\n+  private readonly newTodoInput: Locator;\n+  readonly todoItems: Locator;\n+\n+  constructor(private readonly page: Page) {\n+    this.newTodoInput = page.getByPlaceholder(\"What needs to be done?\");\n+    this.todoItems = page.getByRole(\"main\").getByRole(\"listitem\");\n+  }\n+\n+  async open(): Promise<void> {\n+    await this.page.goto(\"https://todomvc.com/examples/react/dist/\");\n+  }\n+\n+  async addTodos(todos: string[]): Promise<void> {\n+    for (const todo of todos) {\n+      await this.newTodoInput.fill(todo);\n+      await this.newTodoInput.press(\"Enter\");\n+    }\n+  }\n+}\ndiff --git a/playwright.config.ts b/playwright.config.ts\nindex 2bf3143..dfb434f 100644\n--- a/playwright.config.ts\n+++ b/playwright.config.ts\n@@ -30,6 +30,10 @@ export default defineConfig({\n \n     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */\n     trace: 'on-first-retry',\n+    video: process.env.PROOF === '1' ? 'on' : 'off',\n+    launchOptions: process.env.PROOF === '1'\n+      ? { slowMo: 50 }\n+      : undefined,\n   },\n \n   /* Configure projects for major browsers */\ndiff --git a/scripts/publish-proof.sh b/scripts/publish-proof.sh\nnew file mode 100755\nindex 0000000..e92f8f5\n--- /dev/null\n+++ b/scripts/publish-proof.sh\n@@ -0,0 +1,115 @@\n+#!/usr/bin/env bash\n+\n+set -euo pipefail\n+\n+RESULTS_FILE=\"${1:?Usage: publish-proof.sh <playwright-results.json>}\"\n+REPO=\"${REPO:?REPO is required}\"\n+PR_NUMBER=\"${PR_NUMBER:?PR_NUMBER is required}\"\n+HEAD_SHA=\"${HEAD_SHA:?HEAD_SHA is required}\"\n+RUN_URL=\"${RUN_URL:?RUN_URL is required}\"\n+GH_TOKEN=\"${GH_TOKEN:?GH_TOKEN is required}\"\n+\n+SUMMARY=$(node - \"$RESULTS_FILE\" <<'NODE'\n+const fs = require('fs');\n+const file = process.argv[2];\n+if (!fs.existsSync(file)) {\n+  process.stdout.write('0/0 passed');\n+  process.exit(0);\n+}\n+const results = JSON.parse(fs.readFileSync(file, 'utf8'));\n+let passed = 0;\n+let failed = 0;\n+const visit = (suite) => {\n+  if (suite.specs) {\n+    for (const spec of suite.specs) {\n+      for (const test of spec.tests || []) {\n+        const outcome = test.results?.at(-1)?.status;\n+        if (outcome === 'passed') passed += 1;\n+        if (outcome === 'failed' || outcome === 'timedOut' || outcome === 'interrupted') failed += 1;\n+      }\n+    }\n+  }\n+  for (const child of suite.suites || []) visit(child);\n+};\n+for (const suite of results.suites || []) visit(suite);\n+process.stdout.write(`${passed}/${passed + failed} passed`);\n+NODE\n+)\n+\n+PROOF_DIR_ABSOLUTE=\"$(pwd)/proof-results/artifacts\"\n+TEMP_PROOF_DIR=$(mktemp -d)\n+if [ -d \"${PROOF_DIR_ABSOLUTE}\" ]; then\n+  cp -R \"${PROOF_DIR_ABSOLUTE}/.\" \"${TEMP_PROOF_DIR}/\"\n+fi\n+cp \"${RESULTS_FILE}\" \"${TEMP_PROOF_DIR}/results.json\"\n+BRANCH_PREFIX=\"${HEAD_SHA}\"\n+\n+git fetch origin pr-proof:pr-proof 2>/dev/null || true\n+if git show-ref --verify --quiet refs/heads/pr-proof; then\n+  git switch pr-proof\n+  git pull --ff-only origin pr-proof 2>/dev/null || true\n+else\n+  git switch --orphan pr-proof\n+  git rm -rf . 2>/dev/null || true\n+fi\n+\n+mkdir -p \"${BRANCH_PREFIX}\"\n+rm -rf \"${BRANCH_PREFIX:?}\"\n+mkdir -p \"${BRANCH_PREFIX}\"\n+\n+if [ -d \"${TEMP_PROOF_DIR}\" ]; then\n+  cp -R \"${TEMP_PROOF_DIR}/.\" \"${BRANCH_PREFIX}/\"\n+fi\n+rm -rf \"${TEMP_PROOF_DIR}\"\n+\n+git add \"${BRANCH_PREFIX}\"\n+git -c user.name=\"github-actions[bot]\" -c user.email=\"41898282+github-actions[bot]@users.noreply.github.com\" \\\n+  commit -m \"proof ${HEAD_SHA} for PR ${PR_NUMBER}\" >/dev/null\n+git push --force origin pr-proof\n+\n+BASE_URL=\"https://github.com/${REPO}/raw/pr-proof/${BRANCH_PREFIX}\"\n+TRACE_URL=\"\"\n+VIDEO_URL=\"\"\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *\"trace.zip\" ]]; then\n+    encoded=$(node -e \"process.stdout.write(encodeURIComponent(process.argv[1]))\" \"${BASE_URL}/${relative}\")\n+    TRACE_URL=\"https://trace.playwright.dev/?trace=${encoded}\"\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+while IFS= read -r -d '' file; do\n+  relative=\"${file#./}\"\n+  if [[ \"${relative}\" == *.webm || \"${relative}\" == *.mp4 ]]; then\n+    VIDEO_URL=\"${BASE_URL}/${relative}\"\n+    break\n+  fi\n+done < <(find \"${BRANCH_PREFIX}\" -type f -print0)\n+\n+MARKER=\"<!-- agent-proof:${PR_NUMBER} -->\"\n+BODY=\"${MARKER}\n+## 🎥 Verification proof\n+\n+- Result: ${SUMMARY}\n+- [Workflow run](${RUN_URL})\n+\"\n+\n+if [ -n \"${VIDEO_URL}\" ]; then\n+  BODY=\"${BODY}- [MP4/video proof](${VIDEO_URL})\n+\"\n+fi\n+if [ -n \"${TRACE_URL}\" ]; then\n+  BODY=\"${BODY}- [Playwright trace](${TRACE_URL})\n+\"\n+fi\n+\n+COMMENT_ID=$(gh api \"repos/${REPO}/issues/${PR_NUMBER}/comments\" --paginate \\\n+  --jq \".[] | select(.body | contains(\\\"${MARKER}\\\")) | .id\" \\\n+  | head -n 1)\n+\n+if [ -n \"${COMMENT_ID}\" ]; then\n+  gh api --method PATCH \"repos/${REPO}/issues/comments/${COMMENT_ID}\" -f body=\"${BODY}\" >/dev/null\n+else\n+  gh pr comment \"${PR_NUMBER}\" --body \"${BODY}\" >/dev/null\n+fi\ndiff --git a/tests/e2e/todo_list.spec.ts b/tests/e2e/todo_list.spec.ts\nnew file mode 100644\nindex 0000000..15c3d5c\n--- /dev/null\n+++ b/tests/e2e/todo_list.spec.ts\n@@ -0,0 +1,19 @@\n+import { expect, test } from \"../../fixtures/e2e/todomvc.fixture\";\n+\n+test(\"adds five jobs to the todo list\", async ({ todoListPage }) => {\n+  const todos = [\n+    \"Job 1\",\n+    \"Job 2\",\n+    \"Job 3\",\n+    \"Job 4\",\n+    \"Job 5\",\n+  ];\n+\n+  await todoListPage.open();\n+  await todoListPage.addTodos(todos);\n+\n+  await expect(todoListPage.todoItems).toHaveCount(todos.length);\n+  for (const todo of todos) {\n+    await expect(todoListPage.todoItems.getByText(todo, { exact: true })).toBeVisible();\n+  }\n+});",
+          "actualWorkers": 1
+        },
+        "name": "chromium",
+        "testDir": "/home/runner/work/pw2610/pw2610/tests",
+        "snapshotDir": "/home/runner/work/pw2610/pw2610/tests",
+        "testIgnore": [],
+        "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
+        "timeout": 30000,
+        "use": {
+          "trace": "on-first-retry",
+          "video": "on",
+          "launchOptions": {
+            "slowMo": 50
+          },
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "screen": {
+            "width": 1920,
+            "height": 1080
+          },
+          "deviceScaleFactor": 1,
+          "isMobile": false,
+          "hasTouch": false,
+          "defaultBrowserType": "chromium"
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": "chromium"
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.64.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "e2e/todo_list.spec.ts",
+      "file": "e2e/todo_list.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "adds five jobs to the todo list",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 1100,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-12-05T08:39:10.264Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "video",
+                      "contentType": "video/webm",
+                      "path": "/home/runner/work/pw2610/pw2610/proof-results/artifacts/e2e-todo_list-adds-five-jobs-to-the-todo-list-chromium/video.webm"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "ed6ead5a71a69f2f1fdb-7921ca684177758b167e",
+          "file": "e2e/todo_list.spec.ts",
+          "line": 3,
+          "column": 5
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T08:39:09.742Z",
+    "duration": 1942.5170000000003,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  }
+}
