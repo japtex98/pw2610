@@ -1,0 +1,55 @@
+import {test, expect} from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+
+const FILE_PATH = 'C:\\Users\\Admin\\Downloads';
+
+test('download a file', async ({page}) => {
+    await page.goto('https://the-internet.herokuapp.com/download');
+    const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('link', { name: 'test_file.txt' }).click(),
+    ]);
+    
+    const suggestedFilename = download.suggestedFilename();
+    expect(suggestedFilename).toBe('test_file.txt');
+    
+    const filePath = path.join(FILE_PATH, suggestedFilename);
+    console.log('Downloading file: ' + filePath);
+    await download.saveAs(filePath);
+
+    // Kiểm tra file có tồn tại và có kích thước > 0
+    expect(fs.existsSync(filePath)).toBeTruthy();
+    expect(fs.statSync(filePath).size).toBeGreaterThan(0);
+});
+
+test('download multiple files', async ({page}) => {
+    await page.goto('https://the-internet.herokuapp.com/download');
+    const fileNames = ["textfile.txt","test_file.txt"];
+    
+   for (const fileName of fileNames) {
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('link', { name: fileName }).first().click(),
+        ]);
+        
+        const suggestedFilename = download.suggestedFilename();
+        expect(suggestedFilename).toBe(fileName);
+        
+        const filePath = path.join(FILE_PATH, suggestedFilename);
+        console.log('Downloading file: ' + filePath);
+        await download.saveAs(filePath);
+        expect(fs.existsSync(filePath)).toBeTruthy();
+        expect(fs.statSync(filePath).size).toBeGreaterThan(0);
+    }
+});
+
+test('upload a file', async ({page}) => {
+    await page.goto('https://the-internet.herokuapp.com/upload');
+    
+    const filePath = path.join(FILE_PATH, 'test.txt');
+    await page.setInputFiles('input[type="file"]', filePath);
+    
+    await page.getByRole('button', { name: 'Upload' }).click();
+    await expect(page.locator('#uploaded-files')).toContainText('test.txt');
+});
